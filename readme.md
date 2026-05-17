@@ -1,48 +1,11 @@
-Legal RAG for Indian Laws 
+This project is using a Knwoledge base which is a pdf that consists all the acts of the 
+Ministry of Corporate Affairs.
 
-Massive free PDF data
-Looks extremely professional
-Real-world use case
-Strong retrieval complexity
-Easy to explain on LinkedIn
-Recruiters instantly understand value
+I have used a model named llama-3.1-8b-instant from groq, to generate response.
+for the embedding of the chunks i have used a model named BAAI/bge-large-en-v1.5.
 
-Data sources:
+Chunking config is:
+chunk_size=500,
+chunk_overlap=80,
 
-Indian Kanoon
-eCourts Services
-Government Bare Acts PDFs
-Supreme Court judgments PDFs
-
-What chatbot can do:
-
-“What is Section 420 IPC?”
-“Summarize this case”
-“Find related judgments”
-“Explain bail procedure”
-“Cite exact paragraph from judgment”
-
-Advanced features to add:
-
-Hybrid search (BM25 + embeddings)
-Reranking
-Citation grounding
-Conversational memory
-Multi-PDF querying
-Streaming responses
-GraphRAG later
-
-Tech stack:
-
-Ollama
-LangChain
-Chroma or FAISS
-PostgreSQL
-FastAPI
-React frontend
-
-For local models:
-
-Mistral 7B
-Gemma 2B
-Llama 3 8B
+This is because the knowledge base is not too big, and bigger chunks can make the model hallucinate.

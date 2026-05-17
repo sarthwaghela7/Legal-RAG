@@ -4,84 +4,149 @@ from pathlib import Path
 import chromadb
 
 from sentence_transformers import SentenceTransformer
-
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+from BOT.configuration import CHUNK_SIZE, CHUNK_OVERLAP
 
-# -----------------------------
-# CHROMA DB SETUP
-# -----------------------------
+
+# =========================================================
+# PATH SETUP
+# =========================================================
 
 BASE_DIR = Path(__file__).resolve().parent
+
 DB_DIR = BASE_DIR / "db"
 DATA_DIR = BASE_DIR.parent / "Data"
 
+DB_DIR.mkdir(exist_ok=True)
+
+
+# =========================================================
+# CHROMA DB SETUP
+# =========================================================
+
 client = chromadb.PersistentClient(path=str(DB_DIR))
 
+COLLECTION_NAME = "RAG_MoCA"
+
+# delete old collection
 try:
-    client.delete_collection(name="legal_rag")
-except Exception:
+    client.delete_collection(name=COLLECTION_NAME)
+except:
     pass
 
 collection = client.get_or_create_collection(
-    name="legal_rag"
+    name=COLLECTION_NAME
 )
 
 
-# -----------------------------
+# =========================================================
 # EMBEDDING MODEL
-# -----------------------------
+# =========================================================
+
+print("\nLoading embedding model...\n")
 
 model = SentenceTransformer(
-    "sentence-transformers/all-MiniLM-L6-v2"
+    "BAAI/bge-large-en-v1.5"
 )
 
-# -----------------------------
-# PDF CHUNKING
-# -----------------------------
+print("Embedding model loaded.\n")
 
-folder = str(DATA_DIR)
+
+# =========================================================
+# TEXT SPLITTER
+# =========================================================
 
 splitter = RecursiveCharacterTextSplitter(
-    chunk_size=500,
-    chunk_overlap=20
+    chunk_size=CHUNK_SIZE,
+    chunk_overlap=CHUNK_OVERLAP,
+    separators=[
+        "\n\n",
+        "\n",
+        ". ",
+        " ",
+        ""
+    ]
 )
+
+
+# =========================================================
+# PDF PROCESSING
+# =========================================================
 
 all_chunks = []
 
+for file in os.listdir(DATA_DIR):
 
-for file in os.listdir(folder):
+    if not file.endswith(".pdf"):
+        continue
 
-    if file.endswith(".pdf"):
+    print(f"\nProcessing: {file}")
 
-        print(f"Processing: {file}")
+    path = os.path.join(DATA_DIR, file)
 
-        path = os.path.join(folder, file)
+    loader = PyPDFLoader(path)
 
-        loader = PyPDFLoader(path)
+    documents = loader.load()
 
-        documents = loader.load()
+    chunks = splitter.split_documents(documents)
 
-        chunks = splitter.split_documents(documents)
+    print(f"Generated {len(chunks)} chunks")
 
-        all_chunks.extend(chunks)
+    for chunk in chunks:
+
+        text = chunk.page_content.strip()
+
+        # skip empty chunks
+        if len(text) < 30:
+            continue
+
+        metadata = {
+            "source": file,
+            "page": chunk.metadata.get("page", 0)
+        }
+
+        all_chunks.append({
+            "text": text,
+            "metadata": metadata
+        })
 
 
-# -----------------------------
-# STORE IN CHROMA DB
-# -----------------------------
+print(f"\nTotal chunks: {len(all_chunks)}")
 
-for i, chunk in enumerate(all_chunks):
 
-    text = chunk.page_content
+# =========================================================
+# EMBEDDING + STORAGE
+# =========================================================
 
-    embedding = model.encode(text).tolist()
+print("\nCreating embeddings and storing in ChromaDB...\n")
+
+BATCH_SIZE = 32
+
+for i in range(0, len(all_chunks), BATCH_SIZE):
+
+    batch = all_chunks[i:i+BATCH_SIZE]
+
+    texts = [item["text"] for item in batch]
+    metadatas = [item["metadata"] for item in batch]
+
+    embeddings = model.encode(
+        texts,
+        normalize_embeddings=True
+    ).tolist()
+
+    ids = [str(i + j) for j in range(len(batch))]
 
     collection.add(
-        ids=[str(i)],
-        documents=[text],
-        embeddings=[embedding]
+        ids=ids,
+        documents=texts,
+        embeddings=embeddings,
+        metadatas=metadatas
     )
 
-print(f"\nStored {len(all_chunks)} chunks in ChromaDB")
+    print(f"Stored batch {i // BATCH_SIZE + 1}")
+
+
+print("\nDone.")
+print(f"Stored {len(all_chunks)} chunks in ChromaDB.")

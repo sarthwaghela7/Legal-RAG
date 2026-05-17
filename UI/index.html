@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MoCA RAG — Legal Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+:root{
+  --bg:#06080f;
+  --bg1:#090c17;
+  --bg2:#0d1120;
+  --surface:rgba(255,255,255,0.035);
+  --surface-hover:rgba(255,255,255,0.055);
+  --border:rgba(255,255,255,0.07);
+  --border-active:rgba(255,255,255,0.18);
+  --text:#eef0f6;
+  --muted:#7a8399;
+  --subtle:#3e4660;
+  --gold:#c9a84c;
+  --gold-dim:rgba(201,168,76,0.12);
+  --gold-glow:rgba(201,168,76,0.25);
+  --blue:#3f72e8;
+  --blue-dim:rgba(63,114,232,0.1);
+}
+
+html,body{
+  height:100%;
+  overflow:hidden;
+}
+
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  display:flex;
+  flex-direction:column;
+}
+
+/* ─── NOISE GRAIN ─── */
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  background-size:128px 128px;
+  pointer-events:none;
+  z-index:0;
+  opacity:0.4;
+}
+
+/* ─── AMBIENT GLOW ─── */
+body::after{
+  content:'';
+  position:fixed;
+  top:-20%;
+  left:50%;
+  transform:translateX(-50%);
+  width:800px;
+  height:500px;
+  background:radial-gradient(ellipse at center,rgba(201,168,76,0.04) 0%,transparent 70%);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ─── HEADER ─── */
+.header{
+  position:sticky;
+  top:0;
+  z-index:100;
+  height:64px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 32px;
+  background:rgba(6,8,15,0.85);
+  backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+
+.logo{
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+
+.logo-mark{
+  position:relative;
+  width:36px;
+  height:36px;
+}
+
+.logo-mark svg{
+  width:36px;
+  height:36px;
+}
+
+.logo-wordmark{
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+}
+
+.logo-wordmark h2{
+  font-family:'DM Serif Display',serif;
+  font-size:20px;
+  font-weight:400;
+  letter-spacing:0.01em;
+  color:var(--text);
+  line-height:1;
+}
+
+.logo-wordmark p{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;
+  font-weight:400;
+  letter-spacing:0.18em;
+  color:var(--gold);
+  text-transform:uppercase;
+}
+
+.header-right{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.status-pill{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 14px;
+  border-radius:100px;
+  background:var(--gold-dim);
+  border:1px solid rgba(201,168,76,0.2);
+  font-size:12px;
+  font-weight:500;
+  color:var(--gold);
+  letter-spacing:0.04em;
+}
+
+.status-dot{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--gold);
+  animation:pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:0.4;transform:scale(0.75);}
+}
+
+/* ─── CHAT AREA ─── */
+.chat-container{
+  flex:1;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:40px 24px 220px;
+  position:relative;
+  z-index:1;
+  scroll-behavior:smooth;
+}
+
+.chat-wrapper{
+  max-width:860px;
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+
+/* ─── WELCOME CARD ─── */
+.welcome{
+  padding:52px 48px;
+  border-radius:24px;
+  background:linear-gradient(160deg,rgba(255,255,255,0.04) 0%,rgba(255,255,255,0.015) 100%);
+  border:1px solid var(--border);
+  position:relative;
+  overflow:hidden;
+  animation:fadeUp 0.6s cubic-bezier(0.16,1,0.3,1) both;
+}
+
+.welcome::before{
+  content:'';
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  height:1px;
+  background:linear-gradient(90deg,transparent,rgba(201,168,76,0.4),transparent);
+}
+
+.welcome-tag{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 12px;
+  border-radius:100px;
+  background:var(--gold-dim);
+  border:1px solid rgba(201,168,76,0.2);
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;
+  letter-spacing:0.14em;
+  color:var(--gold);
+  text-transform:uppercase;
+  margin-bottom:28px;
+}
+
+.welcome h1{
+  font-family:'DM Serif Display',serif;
+  font-size:52px;
+  font-weight:400;
+  line-height:1.1;
+  letter-spacing:-0.02em;
+  margin-bottom:18px;
+  color:var(--text);
+}
+
+.welcome h1 em{
+  font-style:italic;
+  color:var(--gold);
+}
+
+.welcome p{
+  font-size:16px;
+  line-height:1.75;
+  color:var(--muted);
+  max-width:560px;
+  margin-bottom:36px;
+}
+
+.welcome-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+}
+
+.chip{
+  padding:9px 16px;
+  border-radius:100px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  font-size:13px;
+  color:var(--muted);
+  cursor:pointer;
+  transition:all 0.2s ease;
+  font-weight:400;
+}
+
+.chip:hover{
+  background:var(--surface-hover);
+  border-color:var(--border-active);
+  color:var(--text);
+  transform:translateY(-1px);
+}
+
+/* ─── MESSAGES ─── */
+.message{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  animation:fadeUp 0.35s cubic-bezier(0.16,1,0.3,1) both;
+}
+
+.message.user{
+  align-items:flex-end;
+}
+
+.message.assistant{
+  align-items:flex-start;
+}
+
+.msg-label{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;
+  letter-spacing:0.12em;
+  color:var(--subtle);
+  text-transform:uppercase;
+  padding:0 4px;
+}
+
+.bubble{
+  max-width:78%;
+  padding:18px 22px;
+  border-radius:20px;
+  font-size:15px;
+  line-height:1.8;
+  white-space:pre-wrap;
+  position:relative;
+  word-break:break-word;
+}
+
+.user .bubble{
+  background:linear-gradient(145deg,rgba(201,168,76,0.16),rgba(201,168,76,0.08));
+  border:1px solid rgba(201,168,76,0.22);
+  border-bottom-right-radius:6px;
+  color:var(--text);
+}
+
+.assistant .bubble{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-bottom-left-radius:6px;
+  color:var(--text);
+}
+
+/* ─── THINKING ─── */
+.typing{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 0;
+}
+
+.typing span{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--muted);
+  animation:dot 1.4s ease-in-out infinite;
+}
+
+.typing span:nth-child(2){animation-delay:0.2s;}
+.typing span:nth-child(3){animation-delay:0.4s;}
+
+@keyframes dot{
+  0%,80%,100%{transform:translateY(0);opacity:0.3;}
+  40%{transform:translateY(-6px);opacity:1;}
+}
+
+/* ─── SHIMMER ON GENERATION ─── */
+.generating::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  background:linear-gradient(90deg,transparent 0%,rgba(201,168,76,0.04) 50%,transparent 100%);
+  animation:shimmer 1.8s linear infinite;
+}
+
+@keyframes shimmer{
+  0%{transform:translateX(-100%);}
+  100%{transform:translateX(100%);}
+}
+
+/* ─── INPUT AREA ─── */
+.input-zone{
+  position:fixed;
+  bottom:0;
+  left:0;
+  right:0;
+  z-index:100;
+  padding:20px 24px 28px;
+  background:linear-gradient(to top,var(--bg) 65%,transparent);
+}
+
+.input-shell{
+  max-width:860px;
+  margin:0 auto;
+  display:flex;
+  align-items:flex-end;
+  gap:12px;
+  padding:14px 16px;
+  border-radius:20px;
+  background:rgba(13,17,32,0.92);
+  border:1px solid var(--border);
+  backdrop-filter:blur(32px);
+  transition:border-color 0.2s ease,box-shadow 0.2s ease;
+  box-shadow:0 0 0 0 transparent;
+}
+
+.input-shell:focus-within{
+  border-color:rgba(201,168,76,0.3);
+  box-shadow:0 0 0 3px rgba(201,168,76,0.06);
+}
+
+.input-left{
+  display:flex;
+  align-items:flex-end;
+  gap:8px;
+  flex:1;
+  min-height:44px;
+}
+
+.input-icon{
+  flex-shrink:0;
+  margin-bottom:12px;
+  opacity:0.3;
+}
+
+.input-icon svg{
+  width:16px;
+  height:16px;
+  stroke:var(--gold);
+}
+
+textarea{
+  flex:1;
+  background:transparent;
+  border:none;
+  outline:none;
+  resize:none;
+  color:var(--text);
+  font-size:15px;
+  line-height:1.65;
+  font-family:'DM Sans',sans-serif;
+  font-weight:400;
+  padding:10px 0;
+  max-height:160px;
+  min-height:44px;
+  overflow-y:auto;
+  scrollbar-width:none;
+}
+
+textarea::-webkit-scrollbar{display:none;}
+
+textarea::placeholder{color:var(--subtle);}
+
+.char-counter{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;
+  color:var(--subtle);
+  margin-bottom:14px;
+  flex-shrink:0;
+  align-self:flex-end;
+  transition:color 0.2s;
+}
+
+.char-counter.warn{color:rgba(201,168,76,0.7);}
+.char-counter.over{color:#e05555;}
+
+.send-btn{
+  width:44px;
+  height:44px;
+  flex-shrink:0;
+  border:none;
+  border-radius:14px;
+  background:linear-gradient(145deg,var(--gold),#a8822a);
+  color:#1a1200;
+  font-size:18px;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  transition:transform 0.2s ease,box-shadow 0.2s ease,opacity 0.2s;
+  box-shadow:0 4px 20px rgba(201,168,76,0.3);
+  align-self:flex-end;
+}
+
+.send-btn:hover{
+  transform:translateY(-2px) scale(1.05);
+  box-shadow:0 8px 28px rgba(201,168,76,0.45);
+}
+
+.send-btn:active{
+  transform:translateY(0) scale(0.97);
+}
+
+.send-btn:disabled{
+  opacity:0.35;
+  cursor:not-allowed;
+  transform:none;
+  box-shadow:none;
+}
+
+.input-footer{
+  max-width:860px;
+  margin:10px auto 0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+
+.input-footer-note{
+  font-size:11px;
+  color:var(--subtle);
+  letter-spacing:0.02em;
+}
+
+.input-footer-note span{
+  color:var(--muted);
+}
+
+/* ─── SCROLLBAR ─── */
+.chat-container::-webkit-scrollbar{width:4px;}
+.chat-container::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.06);border-radius:10px;}
+.chat-container::-webkit-scrollbar-track{background:transparent;}
+
+/* ─── ANIMATIONS ─── */
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(12px);}
+  to{opacity:1;transform:translateY(0);}
+}
+
+/* ─── DIVIDER LINE ─── */
+.divider{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:var(--subtle);
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+}
+
+.divider::before,.divider::after{
+  content:'';
+  flex:1;
+  height:1px;
+  background:var(--border);
+}
+
+</style>
+</head>
+<body>
+
+<!-- ─── HEADER ─── -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="36" height="36" rx="10" fill="rgba(201,168,76,0.1)"/>
+        <rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="rgba(201,168,76,0.3)"/>
+        <path d="M18 8L26 13V23L18 28L10 23V13L18 8Z" stroke="#c9a84c" stroke-width="1.2" fill="none"/>
+        <path d="M18 13L22 15.5V20.5L18 23L14 20.5V15.5L18 13Z" fill="rgba(201,168,76,0.25)" stroke="#c9a84c" stroke-width="0.8"/>
+        <circle cx="18" cy="18" r="1.5" fill="#c9a84c"/>
+      </svg>
+    </div>
+    <div class="logo-wordmark">
+      <h2>MoCA RAG</h2>
+      <p>Legal Intelligence Engine</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      Engine Online
+    </div>
+  </div>
+</div>
+
+<!-- ─── CHAT AREA ─── -->
+<div class="chat-container" id="chatContainer">
+  <div class="chat-wrapper" id="chatWrapper">
+
+    <div class="welcome">
+      <div class="welcome-tag">
+        <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><circle cx="4" cy="4" r="4" fill="#c9a84c"/></svg>
+        MoCA RAG v1.0
+      </div>
+      <h1>Your <em>intelligent</em><br>legal research engine.</h1>
+      <p>Ask case law questions, analyze statutes, retrieve precedents, or explore complex legal frameworks — powered by retrieval-augmented generation.</p>
+      <div class="welcome-chips">
+        <div class="chip" onclick="fillPrompt('What is the scope of fundamental rights under Article 21?')">Article 21 & Fundamental Rights</div>
+        <div class="chip" onclick="fillPrompt('Explain the doctrine of promissory estoppel in Indian contract law.')">Promissory Estoppel</div>
+        <div class="chip" onclick="fillPrompt('What are the key precedents on anticipatory bail?')">Anticipatory Bail Precedents</div>
+        <div class="chip" onclick="fillPrompt('Summarize Section 138 of the Negotiable Instruments Act.')">Section 138 NI Act</div>
+        <div class="chip" onclick="fillPrompt('What constitutes defamation under Indian Penal Code?')">Defamation under IPC</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ─── INPUT ZONE ─── -->
+<div class="input-zone">
+  <div class="input-shell" id="inputShell">
+    <div class="input-left">
+      <div class="input-icon">
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 4h12M2 8h8M2 12h5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <textarea
+        id="messageInput"
+        rows="1"
+        placeholder="Ask a legal question..."
+      ></textarea>
+    </div>
+    <span class="char-counter" id="charCounter">0</span>
+    <button class="send-btn" id="sendBtn" disabled title="Send">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 13V3M3.5 7.5L8 3L12.5 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+  <div class="input-footer">
+    <span class="input-footer-note">Press <span>Enter</span> to send · <span>Shift + Enter</span> for new line</span>
+    <span class="input-footer-note" id="modelTag" style="font-family:'JetBrains Mono',monospace;letter-spacing:0.06em;">claude-sonnet-4</span>
+  </div>
+</div>
+
+<script>
+
+const sendBtn = document.getElementById("sendBtn");
+const input = document.getElementById("messageInput");
+const chatWrapper = document.getElementById("chatWrapper");
+const charCounter = document.getElementById("charCounter");
+const CHAR_LIMIT = 2000;
+const API_BASE_URL = "http://127.0.0.1:8000";
+
+let messageCount = 0;
+
+/* ─── AUTO RESIZE TEXTAREA ─── */
+function resizeTextarea(){
+  input.style.height = "auto";
+  const h = Math.min(input.scrollHeight, 160);
+  input.style.height = h + "px";
+}
+
+input.addEventListener("input", () => {
+  resizeTextarea();
+  const len = input.value.length;
+  charCounter.textContent = len;
+  charCounter.className = "char-counter" + (len > CHAR_LIMIT ? " over" : len > CHAR_LIMIT * 0.8 ? " warn" : "");
+  sendBtn.disabled = input.value.trim().length === 0;
+});
+
+/* ─── SEND EVENTS ─── */
+sendBtn.addEventListener("click", sendMessage);
+input.addEventListener("keydown", (e) => {
+  if(e.key === "Enter" && !e.shiftKey){
+    e.preventDefault();
+    if(!sendBtn.disabled) sendMessage();
+  }
+});
+
+/* ─── FILL PROMPT FROM CHIP ─── */
+function fillPrompt(text){
+  input.value = text;
+  resizeTextarea();
+  const len = text.length;
+  charCounter.textContent = len;
+  charCounter.className = "char-counter";
+  sendBtn.disabled = false;
+  input.focus();
+}
+
+/* ─── SEND MESSAGE ─── */
+async function sendMessage(){
+  const text = input.value.trim();
+  if(!text || text.length > CHAR_LIMIT) return;
+
+  input.value = "";
+  input.style.height = "auto";
+  charCounter.textContent = "0";
+  charCounter.className = "char-counter";
+  sendBtn.disabled = true;
+
+  messageCount++;
+
+  if(messageCount > 1){
+    addDivider();
+  }
+
+  addMessage(text, "user");
+
+  const thinkingId = addThinking();
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/chat`, {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({query:text})
+    });
+
+    const data = await response.json();
+    removeThinking(thinkingId);
+
+    if(!response.ok){
+      throw new Error(data?.detail || "Backend returned an error.");
+    }
+
+    typeMessage(data.answer || "No response was generated.");
+
+  } catch(err){
+    removeThinking(thinkingId);
+    addMessage("⚠ " + err.message, "assistant");
+  }
+}
+
+/* ─── ADD MESSAGE ─── */
+function addMessage(text, sender){
+  const msg = document.createElement("div");
+  msg.className = `message ${sender}`;
+  const label = sender === "user" ? "You" : "MoCA";
+  msg.innerHTML = `
+    <div class="msg-label">${label}</div>
+    <div class="bubble">${escapeHtml(text)}</div>
+  `;
+  chatWrapper.appendChild(msg);
+  scrollDown();
+}
+
+/* ─── THINKING ─── */
+function addThinking(){
+  const id = "thinking-" + Date.now();
+  const msg = document.createElement("div");
+  msg.id = id;
+  msg.className = "message assistant";
+  msg.innerHTML = `
+    <div class="msg-label">MoCA</div>
+    <div class="bubble">
+      <div class="typing"><span></span><span></span><span></span></div>
+    </div>
+  `;
+  chatWrapper.appendChild(msg);
+  scrollDown();
+  return id;
+}
+
+function removeThinking(id){
+  const el = document.getElementById(id);
+  if(el) el.remove();
+}
+
+/* ─── TYPE RESPONSE ─── */
+function typeMessage(text){
+  const msg = document.createElement("div");
+  msg.className = "message assistant";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble generating";
+  msg.innerHTML = `<div class="msg-label">MoCA</div>`;
+  msg.appendChild(bubble);
+  chatWrapper.appendChild(msg);
+
+  let i = 0;
+  function tick(){
+    if(i < text.length){
+      bubble.innerHTML += escapeHtml(text.charAt(i));
+      i++;
+      scrollDown();
+      setTimeout(tick, 9);
+    } else {
+      bubble.classList.remove("generating");
+    }
+  }
+  tick();
+}
+
+/* ─── DIVIDER ─── */
+function addDivider(){
+  const d = document.createElement("div");
+  d.className = "divider";
+  d.textContent = "—";
+  chatWrapper.appendChild(d);
+}
+
+/* ─── HELPERS ─── */
+function scrollDown(){
+  const c = document.getElementById("chatContainer");
+  c.scrollTo({top:c.scrollHeight,behavior:"smooth"});
+}
+
+function escapeHtml(text){
+  const d = document.createElement("div");
+  d.innerText = text;
+  return d.innerHTML;
+}
+
+</script>
+</body>
+</html>
