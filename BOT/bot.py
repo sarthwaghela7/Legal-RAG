@@ -1,17 +1,29 @@
 import os
-
 from groq import Groq
+from dotenv import load_dotenv
+from pathlib import Path
 
-from retriever import retrieve
-from configuration import sys_prompt
+from BOT.retriever import retrieve
+from BOT.configuration import RESPONSE_MODEL_NAME, sys_prompt
 
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-if not GROQ_API_KEY:
-    raise RuntimeError("GROQ_API_KEY is not set.")
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env", override=True)
 
-client = Groq(api_key=GROQ_API_KEY)
-GROQ_MODEL = "llama-3.1-8b-instant"
+
+GROQ_MODEL = RESPONSE_MODEL_NAME
+
+
+def _get_groq_client():
+    """Create and return a Groq client using the `GROQ_API_KEY` env var.
+
+    This is created lazily to avoid import-time failures when running tooling
+    that imports this module but doesn't immediately call `chat()`.
+    """
+    key = os.getenv("GROQ_API_KEY")
+    if not key:
+        raise RuntimeError("GROQ_API_KEY is not set. Put a valid Groq API key in the repo-root .env file and restart the server.")
+    return Groq(api_key=key)
 
 
 def chat(query: str):
@@ -25,9 +37,20 @@ def chat(query: str):
     system_message = sys_prompt.format(context=context, q=query)
 
     # 4. call Groq
-    response = client.chat.completions.create(
-        model=GROQ_MODEL,
-        messages=[{"role": "system", "content": system_message}]
-    )
+    client = _get_groq_client()
 
-    return response.choices[0].message.content
+    try:
+        response = client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[{"role": "system", "content": system_message}]
+        )
+    except Exception as e:
+        # surface Groq errors (including invalid API key) with context
+        raise RuntimeError(f"Groq API error: {e}")
+
+    # SDK returns choices; be defensive when accessing the result
+    try:
+        return response.choices[0].message.content
+    except Exception:
+        # fallback: return stringified response
+        return str(response)

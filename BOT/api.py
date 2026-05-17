@@ -1,10 +1,23 @@
+import os
+import sys
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
-import os
 import uvicorn
+from dotenv import load_dotenv
 
-from bot import chat
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from BOT.configuration import VEC_COLLECTION_NAME, CHUNK_SIZE, CHUNK_OVERLAP, EMBEDDING_MODEL_NAME 
+from BOT.bot import chat
+
+
+load_dotenv(PROJECT_ROOT / ".env", override=True)
 
 
 class Query(BaseModel):

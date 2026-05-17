@@ -1,0 +1,5 @@
+.env
+__pycache__/
+*.pyc
+BOT/__pycache__/
+VectorDB/__pycache__/

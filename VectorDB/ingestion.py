@@ -1,5 +1,11 @@
 import os
+import sys
 from pathlib import Path
+
+# Ensure project root is on sys.path so `from BOT import ...` works when running
+# this script from the VectorDB folder.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
 
 import chromadb
 
@@ -7,7 +13,7 @@ from sentence_transformers import SentenceTransformer
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from BOT.configuration import CHUNK_SIZE, CHUNK_OVERLAP
+from BOT.configuration import CHUNK_SIZE, CHUNK_OVERLAP, VEC_COLLECTION_NAME, EMBEDDING_MODEL_NAME
 
 
 # =========================================================
@@ -28,7 +34,7 @@ DB_DIR.mkdir(exist_ok=True)
 
 client = chromadb.PersistentClient(path=str(DB_DIR))
 
-COLLECTION_NAME = "RAG_MoCA"
+COLLECTION_NAME = VEC_COLLECTION_NAME
 
 # delete old collection
 try:
@@ -48,7 +54,7 @@ collection = client.get_or_create_collection(
 print("\nLoading embedding model...\n")
 
 model = SentenceTransformer(
-    "BAAI/bge-large-en-v1.5"
+    EMBEDDING_MODEL_NAME
 )
 
 print("Embedding model loaded.\n")

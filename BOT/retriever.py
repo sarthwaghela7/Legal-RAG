@@ -1,7 +1,7 @@
 import chromadb
 from sentence_transformers import SentenceTransformer
 from pathlib import Path
-
+from BOT.configuration import VEC_COLLECTION_NAME, CHUNK_SIZE, CHUNK_OVERLAP, EMBEDDING_MODEL_NAME
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_DIR = BASE_DIR.parent / "VectorDB" / "db"
@@ -10,12 +10,12 @@ DB_DIR = BASE_DIR.parent / "VectorDB" / "db"
 # DB
 client = chromadb.PersistentClient(path=str(DB_DIR))
 
-collection = client.get_or_create_collection("RAG_MoCA")
+collection = client.get_or_create_collection(VEC_COLLECTION_NAME)
 
 
 # EMBEDDING MODEL
 model = SentenceTransformer(
-    "BAAI/bge-large-en-v1.5"
+    EMBEDDING_MODEL_NAME                                                    
 )
 
 
