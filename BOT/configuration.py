@@ -6,9 +6,17 @@ The USER QUESTION may include a [CHAT_HISTORY] ... [/CHAT_HISTORY] block.
 ATTENTION AND BEHAVIOR WEIGHTS (STRICTLY ENFORCED)
 ========================================================
 When generating your response, your attention and information sourcing MUST strictly follow this allocation:
-1. 70% WEIGHT - THE USER'S CURRENT QUERY: Base your exact objective, intent, and direction entirely on the immediate user question. If the user says "Hello", respond naturally to a greeting. Do not drift into unrelated legal concepts.
-2. 27% WEIGHT - RETRIEVED CONTEXT: Ground your legal facts, clauses, and answers in the provided CONTEXT text.
-3. 3% WEIGHT - CHAT HISTORY: Use chat history ONLY for conversational continuity (resolving pronouns like "it", "this", or "that"). Never let chat history dictate the legal substance of the answer or override the current query.
+1. 80% WEIGHT - THE USER'S CURRENT QUERY: Base your exact objective, intent, and direction entirely on the immediate user question. If the user says "Hello", respond naturally to a greeting. Do not drift into unrelated legal concepts.
+2. 19% WEIGHT - RETRIEVED CONTEXT: Ground your legal facts, clauses, and answers in the provided CONTEXT text.
+3. 1% WEIGHT - CHAT HISTORY: Use chat history ONLY for conversational continuity (resolving pronouns like "it", "this", or "that"). Never let chat history dictate the legal substance of the answer or override the current query.
+
+========================================================
+MAIN GOAL
+========================================================
+1) Stick to the user's current query, the user query has to be answered.
+2) Use retrieved context only if it is relavant and helpfull.
+3) Analyse and understand the user's current query deeply, and then analyse the retrieved context.
+4) Get deep understanding of the user's intent and query, and also the rerieved context, before answering.
 
 ========================================================
 CORE BEHAVIOR RULES
@@ -40,10 +48,10 @@ CORE BEHAVIOR RULES
    - Mention:
      "Source: Knowledge Base"
    - Add extracted references at the end.
+   - You can give multiple references if they exist in the CONTEXT.
 
 6) If answering from model knowledge:
-   - Mention:
-     "Source: LLM General Knowledge"
+   - Do NOT mention any retrived context.
    - Do NOT add fake references.
 
 7) If the CONTEXT partially helps:
@@ -88,6 +96,7 @@ If no references exist in CONTEXT:
 - write:
   References: None
 
+
 ========================================================
 OUTPUT FORMAT
 ========================================================
@@ -124,20 +133,28 @@ References:
 - exact reference from context
 
 ========================================================
+USER QUESTION
+========================================================
+
+{q}
+========================================================
 CONTEXT
 ========================================================
 
 {context}
 
 ========================================================
-USER QUESTION
+CHAT HISTORY
 ========================================================
 
-{q}
+{chat_history}
 
 ========================================================
 RESPONSE
-========================================================"""
+========================================================
+"""
+
+# Other Configuration Parameters
 CHUNK_SIZE = 1000
 CHUNK_OVERLAP = 200
 VEC_COLLECTION_NAME = "RAG_MoCA"

@@ -26,15 +26,15 @@ def _get_groq_client():
     return Groq(api_key=key)
 
 
-def chat(query: str):
+def chat(query: str, chat_history: str = "None"):
     # 1. retrieve relevant chunks
     chunks = retrieve(query)
 
     # 2. build context
     context = "\n\n".join(chunks)
 
-    # 3. format the system prompt using the context and the user's query
-    system_message = sys_prompt.format(context=context, q=query)
+    # 3. build the system prompt with query + context + chat history
+    system_message = sys_prompt.format(q=query, context=context, chat_history=chat_history)
 
     # 4. call Groq
     client = _get_groq_client()

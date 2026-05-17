@@ -63,21 +63,15 @@ async def chat_endpoint(q: Query):
     assistant output (which already includes the References section).
     """
     try:
-        # Load recent chat history into the prompt path via the query payload.
+        # Load recent chat history and pass it separately to the prompt builder.
         history_lines = []
         for turn in chat_history[-8:]:
             history_lines.append(f"User: {turn['user']}")
             history_lines.append(f"Assistant: {turn['assistant']}")
 
         history_block = "\n".join(history_lines) if history_lines else "None"
-        prompt_query = (
-            f"{q.query}\n\n"
-            "[CHAT_HISTORY]\n"
-            f"{history_block}\n"
-            "[/CHAT_HISTORY]"
-        )
 
-        answer = chat(prompt_query)
+        answer = chat(q.query, chat_history=history_block)
         chat_history.append({"user": q.query, "assistant": answer})
 
         return {"answer": answer}
