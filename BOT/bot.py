@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 
 from BOT.retriever import retrieve
+from BOT.reranker import rerank                      #Mayur
 from BOT.configuration import RESPONSE_MODEL_NAME, sys_prompt
 
 
@@ -28,15 +29,18 @@ def _get_groq_client():
 
 def chat(query: str, chat_history: str = "None"):
     # 1. retrieve relevant chunks
-    chunks = retrieve(query)
+    chunks = retrieve(query, k=20)
 
-    # 2. build context
+    # 2. Rerank and keep the best 5                      # Mayur
+    chunks = rerank(query, chunks, top_n=5)                #Mayur
+
+    # 3. build context
     context = "\n\n".join(chunks)
 
-    # 3. build the system prompt with query + context + chat history
+    # 4. build the system prompt with query + context + chat history
     system_message = sys_prompt.format(q=query, context=context, chat_history=chat_history)
 
-    # 4. call Groq
+    # 5. call Groq
     client = _get_groq_client()
 
     try:
